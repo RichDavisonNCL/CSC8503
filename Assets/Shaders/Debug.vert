@@ -6,6 +6,10 @@ layout(location = 2) in vec2 texCoord;
 
 uniform mat4 viewProjMatrix = mat4(1);
 
+uniform int useColour = 0;
+
+uniform vec4 texColour = vec4(1,1,1,1);
+
 out Vertex
 {
 	vec4 colour;
@@ -17,4 +21,8 @@ void main(void)
 	gl_Position		= viewProjMatrix * vec4(position, 1.0);;
 	OUT.texCoord	= texCoord;
 	OUT.colour		= colour;
+
+	if(useColour == 1) {
+		OUT.colour = texColour;
+	}
 }

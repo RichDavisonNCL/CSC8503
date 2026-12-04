@@ -16,6 +16,9 @@ void main(void)
 	if(useTexture == 0) {
 		fragColor = IN.colour;
 	}
+	else if(useTexture == 2) {
+		fragColor = IN.colour * texture(mainTex, IN.texCoord);
+	}
 	else {
 		float alpha = texture(mainTex, IN.texCoord).r;
 		
