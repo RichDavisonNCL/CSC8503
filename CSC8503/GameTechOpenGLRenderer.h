@@ -34,6 +34,7 @@ namespace NCL {
 			Shader*		LoadShader(const std::string& vertex, const std::string& fragment);
 			void DebugLinePass();
 			void DebugTextPass();
+			void DebugTexturePass();
 
 			void RenderFrame()	override;
 
@@ -77,7 +78,7 @@ namespace NCL {
 			Matrix4     shadowMatrix;
 
 
-
+			OGLMesh* debugTexMesh;
 
 
 			//Debug data storage things

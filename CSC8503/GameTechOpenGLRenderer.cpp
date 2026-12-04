@@ -79,6 +79,13 @@ GameTechOpenGLRenderer::GameTechOpenGLRenderer(GameWorld& world) : OGLRenderer(*
 
 	SetDebugStringBufferSizes(10000);
 	SetDebugLineBufferSizes(1000);
+
+	//Debug quad for drawing tex
+	debugTexMesh = new OGLMesh();
+	debugTexMesh->SetVertexPositions({ Vector3(-1, 1,0), Vector3(-1,-1,0) , Vector3(1,-1,0) , Vector3(1,1,0) });
+	debugTexMesh->SetVertexTextureCoords({ Vector2(0, 1), Vector2(0,0) , Vector2(1,0) , Vector2(1,1) });
+	debugTexMesh->SetVertexIndices({ 0,1,2,2,3,0 });
+	debugTexMesh->UploadToGPU();
 }
 
 GameTechOpenGLRenderer::~GameTechOpenGLRenderer()	{
@@ -155,7 +162,9 @@ void GameTechOpenGLRenderer::RenderFrame() {
 	glDisable(GL_DEPTH_TEST);
 	glBlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA);
 	DebugLinePass();
+	DebugTexturePass();
 	DebugTextPass();
+	
 	glDisable(GL_BLEND);
 	glEnable(GL_DEPTH_TEST);
 	glBlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA);
@@ -533,7 +542,6 @@ void GameTechOpenGLRenderer::DebugLinePass() {
 	glBindBuffer(GL_ARRAY_BUFFER, lineVertVBO);
 	glBufferSubData(GL_ARRAY_BUFFER, 0, frameLineCount * sizeof(Debug::DebugLineEntry), lines.data());
 	
-
 	glBindVertexArray(lineVAO);
 	glDrawArrays(GL_LINES, 0, frameLineCount);
 	glBindVertexArray(0);
@@ -590,6 +598,54 @@ void GameTechOpenGLRenderer::DebugTextPass() {
 	glBindVertexArray(textVAO);
 	glDrawArrays(GL_TRIANGLES, 0, frameVertCount);
 	glBindVertexArray(0);
+}
+
+void GameTechOpenGLRenderer::DebugTexturePass() {
+	const std::vector<Debug::DebugTexEntry>& texEntries = Debug::GetDebugTex();
+	if (texEntries.empty()) {
+		return;
+	}
+
+	BindShader(*debugShader);
+	
+	Matrix4 proj = Matrix::Orthographic(0.0f, 100.0f, 100.0f, 0.0f, -1.0f, 1.0f);
+
+	int matSlot = glGetUniformLocation(debugShader->GetProgramID(), "viewProjMatrix");
+	glUniformMatrix4fv(matSlot, 1, false, (float*)proj.array);
+
+	GLuint texSlot = glGetUniformLocation(debugShader->GetProgramID(), "useTexture");
+	glUniform1i(texSlot, 2);
+
+	GLuint useColourSlot = glGetUniformLocation(debugShader->GetProgramID(), "useColour");
+	glUniform1i(useColourSlot, 1);
+
+	GLuint colourSlot = glGetUniformLocation(debugShader->GetProgramID(), "texColour");
+
+	BindMesh(*debugTexMesh);
+
+	glActiveTexture(GL_TEXTURE0);
+
+	glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_LINEAR);
+	glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_LINEAR);
+
+	for (const auto& tex : texEntries) {
+		OGLTexture* t = (OGLTexture*)tex.t;
+		glBindTexture(GL_TEXTURE_2D, t->GetObjectID());
+		glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_LINEAR);
+		glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_LINEAR);
+		BindTextureToShader(*t, "mainTex", 0);
+
+		Matrix4 transform = Matrix::Translation(Vector3(tex.position.x, tex.position.y, 0)) * Matrix::Scale(Vector3(tex.scale.x, tex.scale.y, 1.0f));
+		Matrix4 finalMatrix = proj * transform;
+
+		glUniformMatrix4fv(matSlot, 1, false, (float*)finalMatrix.array);
+
+		glUniform4f(colourSlot, tex.colour.x, tex.colour.y, tex.colour.z, tex.colour.w);
+
+		DrawBoundMesh();
+	}
+
+	glUniform1i(useColourSlot, 0);
 }
 
 Texture* GameTechOpenGLRenderer::LoadTexture(const std::string& name) {
